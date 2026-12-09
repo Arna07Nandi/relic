@@ -1,0 +1,182 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { DEFAULT_POLICY } = require('../src/policy');
+const { AuditChain, generateEd25519Keypair } = require('../src/receipts');
+const { RelicFirewall } = require('../src/firewall');
+const { startMcpStdioServer } = require('../src/mcp_server');
+const { startTransparentMcpWrapper } = require('../src/mcp_wrapper');
+const { startUiServer } = require('../src/ui_server');
+const { runWithGitRollback } = require('../src/git_rollback');
+const { execSync } = require('child_process');
+
+const RELIC_DIR = process.env.RELIC_DIR || path.join(process.cwd(), '.relic');
+const POLICY_FILE = path.join(RELIC_DIR, 'relic.policy.json');
+const PUB_FILE = path.join(RELIC_DIR, 'ed25519.pub.pem');
+const PRIV_FILE = path.join(RELIC_DIR, 'ed25519.key.pem');
+
+function ensureInit() {
+  if (!fs.existsSync(RELIC_DIR)) fs.mkdirSync(RELIC_DIR, { recursive: true });
+  if (!fs.existsSync(POLICY_FILE)) {
+    const serializable = {
+      version: DEFAULT_POLICY.version,
+      maxSingleCallCents: DEFAULT_POLICY.maxSingleCallCents,
+      maxDailySpendCents: DEFAULT_POLICY.maxDailySpendCents,
+      allowedTools: DEFAULT_POLICY.allowedTools
+    };
+    fs.writeFileSync(POLICY_FILE, JSON.stringify(serializable, null, 2) + '\n', 'utf8');
+  }
+  if (!fs.existsSync(PRIV_FILE) || !fs.existsSync(PUB_FILE)) {
+    const kp = generateEd25519Keypair();
+    fs.writeFileSync(PRIV_FILE, kp.privateKey, { mode: 0o600 });
+    fs.writeFileSync(PUB_FILE, kp.publicKey, { mode: 0o644 });
+  }
+}
+
+function loadFirewall() {
+  ensureInit();
+  const rawPol = JSON.parse(fs.readFileSync(POLICY_FILE, 'utf8'));
+  const policy = { ...DEFAULT_POLICY, ...rawPol };
+  const audit = new AuditChain({
+    dir: RELIC_DIR,
+    privateKeyPem: fs.readFileSync(PRIV_FILE, 'utf8'),
+    publicKeyPem: fs.readFileSync(PUB_FILE, 'utf8')
+  });
+  return new RelicFirewall({ policy, auditChain: audit });
+}
+
+function parseFlags(args) {
+  const flags = {};
+  for (let i = 0; i < args.length; i++) {
+    if (args[i].startsWith('--')) {
+      const k = args[i].slice(2);
+      const next = args[i + 1];
+      if (!next || next.startsWith('--')) flags[k] = true;
+      else { flags[k] = next; i++; }
+    }
+  }
+  return flags;
+}
+
+async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (!cmd || cmd === '--help' || cmd === '-h') {
+    console.log(`Relic — Proof-Carrying Execution Firewall (CLI + MCP Server)
+
+Commands:
+  relic init                                         Generate Ed25519 keypair & .relic/relic.policy.json
+  relic wrap -- <mcp-cmd> [args...]                  Transparently wrap ANY MCP server (quarantines tool poisoning)
+  relic mcp                                          Start live MCP JSON-RPC 2.0 stdio server (Claude/Cursor)
+  relic check --tool <t> --cost <c> --key <k> [--args '<json>']
+  relic verify                                       Verify Ed25519 cryptographic hash chain in .relic/audit.jsonl
+  relic guard --test "<cmd>" -- <agent-cmd>         Run agent command with auto Git checkpoint & rollback
+  relic ui [--port 4310]                             Start localhost live console & SSE receipt stream
+  relic log                                          Display recent signed execution receipts`);
+    return;
+  }
+
+  if (cmd === 'init') {
+    ensureInit();
+    console.log(JSON.stringify({ ok: true, dir: RELIC_DIR, policy: POLICY_FILE, publicKey: PUB_FILE }, null, 2));
+    return;
+  }
+
+  if (cmd === 'wrap') {
+    const dashIdx = rest.indexOf('--');
+    const target = dashIdx >= 0 ? rest.slice(dashIdx + 1) : rest;
+    if (target.length === 0) {
+      console.error('Usage: relic wrap -- <mcp-server-command> [args...]');
+      process.exit(1);
+    }
+    const fw = loadFirewall();
+    startTransparentMcpWrapper({ firewall: fw, targetCmd: target[0], targetArgs: target.slice(1) });
+    return;
+  }
+
+  if (cmd === 'mcp') {
+    const fw = loadFirewall();
+    startMcpStdioServer(fw);
+    return;
+  }
+
+  if (cmd === 'check') {
+    const flags = parseFlags(rest);
+    const fw = loadFirewall();
+    let parsedArgs = {};
+    if (flags.args) {
+      try { parsedArgs = JSON.parse(flags.args); } catch (_) {
+        console.error('Error: --args must be valid JSON.');
+        process.exit(1);
+      }
+    }
+    const res = await fw.execute({
+      tool: flags.tool,
+      args: parsedArgs,
+      costCents: Number(flags.cost || 0),
+      idempotencyKey: flags.key || `cli_${Date.now()}`,
+      humanConfirmed: Boolean(flags.confirm)
+    });
+    console.log(JSON.stringify(res, null, 2));
+    process.exit(res.ok ? 0 : 2);
+  }
+
+  if (cmd === 'verify') {
+    const fw = loadFirewall();
+    const v = AuditChain.verify(fw.audit.receipts, fw.audit.publicKeyPem);
+    console.log(JSON.stringify(v, null, 2));
+    process.exit(v.ok ? 0 : 1);
+  }
+
+  if (cmd === 'guard') {
+    const dashIdx = rest.indexOf('--');
+    const flagPart = dashIdx >= 0 ? rest.slice(0, dashIdx) : rest;
+    const targetCmd = dashIdx >= 0 ? rest.slice(dashIdx + 1).join(' ') : '';
+    const flags = parseFlags(flagPart);
+    if (!flags.test || !targetCmd) {
+      console.error('Usage: relic guard --test "npm test" -- <agent-command>');
+      process.exit(1);
+    }
+    const fw = loadFirewall();
+    const res = runWithGitRollback({
+      repoDir: process.cwd(),
+      firewall: fw,
+      agentFn: (cwd) => execSync(targetCmd, { cwd, stdio: 'inherit' }),
+      verifyFn: (cwd) => {
+        try { execSync(flags.test, { cwd, stdio: 'inherit' }); return true; }
+        catch (_) { return false; }
+      }
+    });
+    console.log(JSON.stringify(res, null, 2));
+    process.exit(res.ok ? 0 : 2);
+  }
+
+  if (cmd === 'ui') {
+    const flags = parseFlags(rest);
+    const fw = loadFirewall();
+    const port = Number(flags.port || process.env.RELIC_UI_PORT || 4310);
+    const { url } = await startUiServer({
+      relicDir: RELIC_DIR,
+      policy: fw.policy,
+      publicKeyPem: fw.audit.publicKeyPem,
+      port
+    });
+    console.log(`Relic Live Console running at ${url} (localhost-only, SSE connected to ${RELIC_DIR}/audit.jsonl)`);
+    return;
+  }
+
+  if (cmd === 'log') {
+    const fw = loadFirewall();
+    console.log(JSON.stringify(fw.audit.receipts.slice(-20), null, 2));
+    return;
+  }
+
+  console.error(`Unknown command: ${cmd}`);
+  process.exit(1);
+}
+
+main().catch(err => {
+  console.error('Fatal:', err.message);
+  process.exit(1);
+});

@@ -1,0 +1,37 @@
+{
+  "name": "relic-firewall",
+  "version": "1.0.0",
+  "description": "Open-source Proof-Carrying Execution Firewall & MCP Server for Autonomous Agents (Ed25519 signed audit chain, prompt-injection defense, hard spend invariants, automatic rollback).",
+  "main": "src/index.js",
+  "bin": {
+    "relic": "./bin/relic"
+  },
+  "scripts": {
+    "test": "node tests/firewall_redteam_test.js && node tests/adversarial_twist_test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "ai-agents",
+    "firewall",
+    "security",
+    "claude-code",
+    "cursor",
+    "ed25519",
+    "guardrails"
+  ],
+  "files": [
+    "bin/",
+    "src/",
+    "ui/",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YOUR_USERNAME/relic-firewall.git"
+  }
+}

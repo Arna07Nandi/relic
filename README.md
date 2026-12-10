@@ -22,3 +22,14 @@ npx relic-firewall ui
 
 # 5. Cryptographically verify the entire Ed25519 hash chain
 npx relic-firewall verify
+
+Connect to Claude Code / Cursor (mcp.json)
+JSON
+{
+  "mcpServers": {
+    "stripe-guarded": {
+      "command": "npx",
+      "args": ["-y", "relic-firewall", "wrap", "--", "npx", "-y", "@stripe/mcp"]
+    }
+  }
+}

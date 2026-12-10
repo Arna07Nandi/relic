@@ -3,7 +3,7 @@
 [[https://github.com/Arna07Nandi/relic/actions/workflows/ci.yml/badge.svg]](https://github.com/Arna07Nandi/relic/actions/workflows/ci.yml)
 [[https://img.shields.io/npm/v/relic-firewall.svg]](https://www.npmjs.com/package/relic-firewall)
 [[https://img.shields.io/badge/License-MIT-black.svg]](https://github.com/Arna07Nandi/relic/blob/main/LICENSE)
-[./relic-demo.svg]
+[[./relic-demo.svg](https://github.com/Arna07Nandi/relic/blob/main/relic_demo.svg)]
 
 Zero-dependency **Model Context Protocol (MCP) Wrapper, CLI, Local Console & SDK** that sits transparently in front of *any* AI agent (Claude Code, Cursor, Codex, Gemini, Ollama) and enforces integer-cent spend reservations, idempotency coalescing, OWASP tool-poisoning quarantine, symlink/SQL/Base64url defense, automatic Git rollback, and **Ed25519 cryptographically signed execution receipts** in `< 1 ms`.
 

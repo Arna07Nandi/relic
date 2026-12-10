@@ -1,5 +1,9 @@
 # Relic Firewall — Proof-Carrying MCP Execution Firewall
 
+[[https://github.com/Arna07Nandi/relic/actions/workflows/ci.yml/badge.svg]](https://github.com/Arna07Nandi/relic/actions/workflows/ci.yml)
+[[https://img.shields.io/npm/v/relic-firewall.svg]](https://www.npmjs.com/package/relic-firewall)
+[[https://img.shields.io/badge/License-MIT-black.svg]](https://github.com/Arna07Nandi/relic/blob/main/LICENSE)
+
 Zero-dependency **Model Context Protocol (MCP) Wrapper, CLI, Local Console & SDK** that sits transparently in front of *any* AI agent (Claude Code, Cursor, Codex, Gemini, Ollama) and enforces integer-cent spend reservations, idempotency coalescing, OWASP tool-poisoning quarantine, symlink/SQL/Base64url defense, automatic Git rollback, and **Ed25519 cryptographically signed execution receipts** in `< 1 ms`.
 
 ## Quick Start (Zero Dependencies · Node >= 18)
@@ -18,24 +22,3 @@ npx relic-firewall ui
 
 # 5. Cryptographically verify the entire Ed25519 hash chain
 npx relic-firewall verify
-```
-
-## Connect to Claude Code / Cursor (`mcp.json`)
-```json
-{
-  "mcpServers": {
-    "stripe-guarded": {
-      "command": "npx",
-      "args": ["-y", "relic-firewall", "wrap", "--", "npx", "-y", "@stripe/mcp"]
-    }
-  }
-}
-```
-
-## Run Full Red-Team & Adversarial Test Suite (13/13)
-```bash
-npm test
-```
-
-## License
-MIT

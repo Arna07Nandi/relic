@@ -33,3 +33,9 @@ JSON
     }
   }
 }
+
+Run Full Red-Team & Adversarial Test Suite (13/13)
+Bash
+npm test
+License
+MIT

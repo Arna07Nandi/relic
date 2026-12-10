@@ -6,7 +6,6 @@
   <title>Relic Firewall — Proof-Carrying MCP Execution Firewall</title>
   <meta name="description" content="Zero-dependency MCP execution firewall: integer-cent spend locks, idempotency coalescing, Git auto-rollback, and Ed25519 signed audit receipts in under 1ms." />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -72,9 +71,9 @@
       transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
     }
     .tab-btn.active {
-      background-color: #0B0B0C;
-      color: #FFFFFF;
-      border-color: #0B0B0C;
+      background-color: #0B0B0C !important;
+      color: #FFFFFF !important;
+      border-color: #0B0B0C !important;
     }
     .stage-node {
       transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease;
@@ -802,14 +801,12 @@
       };
       function setInstallMode(mode) {
         heroInstallCmd.textContent = INSTALL_CMDS[mode];
-        installNpxBtn.classList.toggle('active', mode === 'npx');
-        installGlobalBtn.classList.toggle('active', mode === 'global');
         if (mode === 'npx') {
-          installGlobalBtn.classList.add('bg-white', 'text-muted');
-          installNpxBtn.classList.remove('bg-white', 'text-muted');
+          installNpxBtn.className = 'tab-btn active px-2.5 py-0.5 border border-ink bg-ink text-white font-bold';
+          installGlobalBtn.className = 'tab-btn px-2.5 py-0.5 border border-line bg-white text-muted hover:text-ink';
         } else {
-          installNpxBtn.classList.add('bg-white', 'text-muted');
-          installGlobalBtn.classList.remove('bg-white', 'text-muted');
+          installGlobalBtn.className = 'tab-btn active px-2.5 py-0.5 border border-ink bg-ink text-white font-bold';
+          installNpxBtn.className = 'tab-btn px-2.5 py-0.5 border border-line bg-white text-muted hover:text-ink';
         }
       }
       installNpxBtn.addEventListener('click', () => setInstallMode('npx'));
@@ -892,106 +889,24 @@
 
       function initThreeScene() {
         const canvas = document.getElementById('threeCanvas');
-        if (!canvas || typeof THREE === 'undefined') return;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
 
-        let renderer;
-        try {
-          renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-        } catch (e) {
-          return;
-        }
-
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-        camera.position.set(0, 1.8, 7.6);
-        camera.lookAt(0, 0, 0);
-
-        const root = new THREE.Group();
-        scene.add(root);
-
-        // Build 4 architectural defense planes (monochrome wireframe + crisp edges)
-        const planes = [];
-        const planeGeo = new THREE.BoxGeometry(2.6, 2.6, 0.08);
-        const edgeGeo = new THREE.EdgesGeometry(planeGeo);
-
-        for (let i = 0; i < 4; i++) {
-          const group = new THREE.Group();
-          const fillMat = new THREE.MeshBasicMaterial({
-            color: i === 0 ? 0xffffff : 0x18181b,
-            transparent: true,
-            opacity: i === 0 ? 0.14 : 0.08
-          });
-          const mesh = new THREE.Mesh(planeGeo, fillMat);
-          const lineMat = new THREE.LineBasicMaterial({
-            color: i === 0 ? 0xffffff : 0x66666e,
-            transparent: true,
-            opacity: i === 0 ? 0.95 : 0.45
-          });
-          const wireframe = new THREE.LineSegments(edgeGeo, lineMat);
-          group.add(mesh);
-          group.add(wireframe);
-          group.position.z = (i - 1.5) * 0.75;
-          root.add(group);
-          planes.push({ group, fillMat, lineMat });
-        }
-
-        // Outer cryptographic hash-chain ring
-        const ringGeo = new THREE.TorusGeometry(2.35, 0.015, 8, 64);
-        const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 });
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        ring.rotation.x = Math.PI / 2.2;
-        root.add(ring);
-
-        // Second orthogonal ring (terracotta accent)
-        const ring2Geo = new THREE.TorusGeometry(2.55, 0.012, 8, 64);
-        const ring2Mat = new THREE.MeshBasicMaterial({ color: 0xd94826, transparent: true, opacity: 0.4 });
-        const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
-        ring2.rotation.y = Math.PI / 3;
-        root.add(ring2);
-
-        // Animated packets (attack = terracotta deflected, benign = white passes through)
-        const packets = [];
-        const pktGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
-
-        spawnPacket3D = function (isAttack) {
-          const mat = new THREE.MeshBasicMaterial({ color: isAttack ? 0xd94826 : 0x4ade80 });
-          const mesh = new THREE.Mesh(pktGeo, mat);
-          mesh.position.set(-4.2, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2);
-          root.add(mesh);
-          packets.push({
-            mesh,
-            isAttack,
-            vx: 0.095,
-            vy: 0,
-            vz: 0,
-            deflected: false
-          });
-          const stat = document.getElementById('hudPacketStat');
-          if (stat) {
-            stat.textContent = isAttack ? 'PACKET: BLOCKED (DEFLECTED)' : 'PACKET: ALLOWED + SIGNED';
-            stat.className = isAttack
-              ? 'px-2.5 py-1 bg-obsidian/90 border border-accent text-accent font-bold'
-              : 'px-2.5 py-1 bg-obsidian/90 border border-emerald-500/60 text-emerald-400 font-bold';
-          }
-        };
-
-        document.getElementById('pulseAttack3dBtn').addEventListener('click', () => spawnPacket3D(true));
-        document.getElementById('pulseAllow3dBtn').addEventListener('click', () => spawnPacket3D(false));
-
+        let W = 600, H = 400, DPR = 1;
         function resize() {
           const parent = canvas.parentElement;
           if (!parent) return;
-          const w = parent.clientWidth || 600;
-          const h = parent.clientHeight || 400;
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-          renderer.setSize(w, h, false);
-          camera.aspect = w / h;
-          camera.updateProjectionMatrix();
+          W = parent.clientWidth || 600;
+          H = parent.clientHeight || 400;
+          DPR = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.floor(W * DPR);
+          canvas.height = Math.floor(H * DPR);
+          ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
         }
         resize();
         window.addEventListener('resize', resize);
 
-        // Scroll progress listener for 3D scroll choreography
         let scrollProgress = 0;
         function onScroll() {
           const sec = document.getElementById('scroll-3d');
@@ -1007,69 +922,211 @@
         }
         window.addEventListener('scroll', onScroll, { passive: true });
 
-        // Periodic ambient packets
+        // 3D rotation + perspective projection
+        let rotY = -0.52, rotX = 0.28;
+        function project(x, y, z) {
+          const cy = Math.cos(rotY), sy = Math.sin(rotY);
+          const x1 = x * cy - z * sy;
+          const z1 = x * sy + z * cy;
+          const cx = Math.cos(rotX), sx = Math.sin(rotX);
+          const y2 = y * cx - z1 * sx;
+          const z2 = y * sx + z1 * cx;
+          const fov = Math.min(W, H) * 0.92;
+          const dist = 6.2;
+          const scale = fov / (dist + z2);
+          return { x: W * 0.5 + x1 * scale, y: H * 0.5 - y2 * scale, z: z2, scale: scale };
+        }
+
+        const packets = [];
+        spawnPacket3D = function (isAttack) {
+          packets.push({
+            x: -3.6,
+            y: (Math.random() - 0.5) * 1.4,
+            z: (Math.random() - 0.5) * 0.9,
+            vx: 0.085,
+            vy: 0,
+            vz: 0,
+            isAttack: !!isAttack,
+            deflected: false,
+            trail: []
+          });
+          const stat = document.getElementById('hudPacketStat');
+          if (stat) {
+            stat.textContent = isAttack ? 'PACKET: BLOCKED (DEFLECTED)' : 'PACKET: ALLOWED + SIGNED';
+            stat.className = isAttack
+              ? 'px-2.5 py-1 bg-obsidian/90 border border-accent text-accent font-bold'
+              : 'px-2.5 py-1 bg-obsidian/90 border border-emerald-500/60 text-emerald-400 font-bold';
+          }
+        };
+
+        document.getElementById('pulseAttack3dBtn').addEventListener('click', () => spawnPacket3D(true));
+        document.getElementById('pulseAllow3dBtn').addEventListener('click', () => spawnPacket3D(false));
+
+        const PLANE_TAGS = ['01 NORMALIZE', '02 SPEND LOCK', '03 GIT GUARD', '04 ED25519'];
         let frame = 0;
         let rafId = null;
+
+        function drawRing(radius, tiltX, tiltY, angleOffset, strokeStyle) {
+          ctx.beginPath();
+          const steps = 64;
+          for (let i = 0; i <= steps; i++) {
+            const a = (i / steps) * Math.PI * 2 + angleOffset;
+            let px = Math.cos(a) * radius;
+            let py = Math.sin(a) * radius;
+            let pz = 0;
+            // tiltX
+            const py1 = py * Math.cos(tiltX) - pz * Math.sin(tiltX);
+            const pz1 = py * Math.sin(tiltX) + pz * Math.cos(tiltX);
+            // tiltY
+            const px2 = px * Math.cos(tiltY) - pz1 * Math.sin(tiltY);
+            const pz2 = px * Math.sin(tiltY) + pz1 * Math.cos(tiltY);
+            const p = project(px2, py1, pz2);
+            if (i === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
         function animate() {
           rafId = requestAnimationFrame(animate);
           frame++;
 
-          if (frame % 95 === 0) {
-            spawnPacket3D(frame % 190 === 0);
+          if (frame === 15 || frame % 85 === 0) {
+            spawnPacket3D(frame % 170 === 0);
           }
 
-          // Smooth scroll-driven rotation + plane explosion
-          const targetRotY = -0.45 + scrollProgress * 1.4 + Math.sin(frame * 0.008) * 0.14;
-          const targetRotX = 0.22 + scrollProgress * 0.32;
-          root.rotation.y += (targetRotY - root.rotation.y) * 0.06;
-          root.rotation.x += (targetRotX - root.rotation.x) * 0.06;
+          const targetRotY = -0.58 + scrollProgress * 1.25 + Math.sin(frame * 0.01) * 0.14;
+          const targetRotX = 0.24 + scrollProgress * 0.28 + Math.cos(frame * 0.008) * 0.05;
+          rotY += (targetRotY - rotY) * 0.07;
+          rotX += (targetRotX - rotX) * 0.07;
 
-          ring.rotation.z += 0.004;
-          ring2.rotation.x -= 0.003;
+          ctx.clearRect(0, 0, W, H);
 
-          const spread = 0.65 + scrollProgress * 0.85;
-          planes.forEach((p, i) => {
+          // Subtle radial depth vignette
+          const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.6);
+          grad.addColorStop(0, 'rgba(255,255,255,0.05)');
+          grad.addColorStop(1, 'rgba(10,10,11,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+
+          // Orbiting cryptographic rings
+          drawRing(2.35, Math.PI / 2.2, 0.2, frame * 0.004, 'rgba(255,255,255,0.18)');
+          drawRing(2.55, 0.45, Math.PI / 3, -frame * 0.003, 'rgba(217,72,38,0.38)');
+
+          // Axis guide line (Agent -> Firewall -> MCP)
+          const aL = project(-3.5, 0, 0);
+          const aR = project(3.5, 0, 0);
+          ctx.beginPath();
+          ctx.moveTo(aL.x, aL.y);
+          ctx.lineTo(aR.x, aR.y);
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 4 defense planes sorted back-to-front by projected Z
+          const spread = 0.62 + scrollProgress * 0.72;
+          const planeItems = [0, 1, 2, 3].map((i) => {
+            const px = (i - 1.5) * spread;
+            const center = project(px, 0, 0);
+            return { i, px, depth: center.z };
+          }).sort((a, b) => b.depth - a.depth);
+
+          planeItems.forEach(({ i, px }) => {
             const isActive = i === active3DStage;
-            const targetZ = (i - 1.5) * spread;
-            p.group.position.z += (targetZ - p.group.position.z) * 0.08;
-            const targetScale = isActive ? 1.08 : 0.96;
-            p.group.scale.x += (targetScale - p.group.scale.x) * 0.08;
-            p.group.scale.y += (targetScale - p.group.scale.y) * 0.08;
-            p.lineMat.color.setHex(isActive ? (i === 0 ? 0xd94826 : 0xffffff) : 0x52525b);
-            p.lineMat.opacity = isActive ? 1.0 : 0.35;
-            p.fillMat.opacity = isActive ? 0.14 : 0.04;
-          });
+            const half = isActive ? 1.28 : 1.1;
+            const corners = [
+              project(px, -half, -half),
+              project(px, half, -half),
+              project(px, half, half),
+              project(px, -half, half)
+            ];
 
-          // Update packets
-          for (let i = packets.length - 1; i >= 0; i--) {
-            const pkt = packets[i];
-            pkt.mesh.position.x += pkt.vx;
-            pkt.mesh.position.y += pkt.vy;
-            pkt.mesh.position.z += pkt.vz;
-            pkt.mesh.rotation.x += 0.05;
-            pkt.mesh.rotation.y += 0.05;
+            // Plane fill
+            ctx.beginPath();
+            ctx.moveTo(corners[0].x, corners[0].y);
+            for (let k = 1; k < 4; k++) ctx.lineTo(corners[k].x, corners[k].y);
+            ctx.closePath();
+            ctx.fillStyle = isActive
+              ? (i === 0 ? 'rgba(217,72,38,0.16)' : 'rgba(255,255,255,0.13)')
+              : 'rgba(255,255,255,0.035)';
+            ctx.fill();
 
-            if (pkt.isAttack && !pkt.deflected && pkt.mesh.position.x >= -0.6) {
-              pkt.deflected = true;
-              pkt.vx = -0.07;
-              pkt.vy = (Math.random() > 0.5 ? 1 : -1) * 0.08;
-              pkt.vz = 0.06;
+            // Internal 2x2 architectural grid lines on active plane
+            if (isActive) {
+              const mTop = project(px, half, 0);
+              const mBot = project(px, -half, 0);
+              const mL = project(px, 0, -half);
+              const mR = project(px, 0, half);
+              ctx.beginPath();
+              ctx.moveTo(mTop.x, mTop.y); ctx.lineTo(mBot.x, mBot.y);
+              ctx.moveTo(mL.x, mL.y); ctx.lineTo(mR.x, mR.y);
+              ctx.strokeStyle = i === 0 ? 'rgba(217,72,38,0.35)' : 'rgba(255,255,255,0.22)';
+              ctx.lineWidth = 1;
+              ctx.stroke();
             }
 
-            if (Math.abs(pkt.mesh.position.x) > 5.2 || Math.abs(pkt.mesh.position.y) > 4.2) {
-              root.remove(pkt.mesh);
-              pkt.mesh.material.dispose();
+            // Crisp wireframe border
+            ctx.beginPath();
+            ctx.moveTo(corners[0].x, corners[0].y);
+            for (let k = 1; k < 4; k++) ctx.lineTo(corners[k].x, corners[k].y);
+            ctx.closePath();
+            ctx.strokeStyle = isActive ? (i === 0 ? '#D94826' : '#FFFFFF') : 'rgba(255,255,255,0.28)';
+            ctx.lineWidth = isActive ? 2 : 1;
+            ctx.stroke();
+
+            // Corner label
+            ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillStyle = isActive ? '#FFFFFF' : 'rgba(255,255,255,0.45)';
+            ctx.fillText(PLANE_TAGS[i], corners[1].x + 6, corners[1].y - 6);
+          });
+
+          // Update and render data packets
+          for (let i = packets.length - 1; i >= 0; i--) {
+            const pkt = packets[i];
+            pkt.x += pkt.vx;
+            pkt.y += pkt.vy;
+            pkt.z += pkt.vz;
+
+            if (pkt.isAttack && !pkt.deflected && pkt.x >= -0.95) {
+              pkt.deflected = true;
+              pkt.vx = -0.065;
+              pkt.vy = (Math.random() > 0.5 ? 1 : -1) * 0.085;
+              pkt.vz = 0.05;
+            }
+
+            const p = project(pkt.x, pkt.y, pkt.z);
+            pkt.trail.push({ x: p.x, y: p.y });
+            if (pkt.trail.length > 10) pkt.trail.shift();
+
+            // Trail
+            if (pkt.trail.length > 1) {
+              ctx.beginPath();
+              ctx.moveTo(pkt.trail[0].x, pkt.trail[0].y);
+              for (let t = 1; t < pkt.trail.length; t++) ctx.lineTo(pkt.trail[t].x, pkt.trail[t].y);
+              ctx.strokeStyle = pkt.isAttack ? 'rgba(217,72,38,0.65)' : 'rgba(74,222,128,0.65)';
+              ctx.lineWidth = 2;
+              ctx.stroke();
+            }
+
+            // Packet cube dot
+            const sz = Math.max(4, Math.min(9, p.scale * 0.09));
+            ctx.fillStyle = pkt.isAttack ? '#D94826' : '#4ADE80';
+            ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
+
+            if (Math.abs(pkt.x) > 4.4 || Math.abs(pkt.y) > 3.5) {
               packets.splice(i, 1);
             }
           }
-
-          renderer.render(scene, camera);
         }
 
         if (rafId) cancelAnimationFrame(rafId);
         animate();
       }
-      window.addEventListener('load', initThreeScene);
+      initThreeScene();
 
       // --- 5-Step Interactive Tutorial ---
       const TUTORIAL = [
@@ -1443,4 +1500,3 @@
   </script>
 </body>
 </html>
-
